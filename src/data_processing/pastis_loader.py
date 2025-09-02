@@ -1,13 +1,12 @@
 import numpy as np
 from torch.utils.data import Dataset
 from pathlib import Path
-import rasterio
 import json
 import warnings
 
 class PASTISDataset(Dataset):
     """
-    Loader simplified for PASTIS.
+    Loader simplified for PASTIS (.npy version).
     Returns (s2_data, mask) for segmentation task.
     s2_data shape: [C*T, H, W] (flattened channels for time)
     """
@@ -21,9 +20,8 @@ class PASTISDataset(Dataset):
         self.transform = transform
         self.num_dates = num_dates
         self.bands = bands or ["B2", "B3", "B4", "B8"]
-        self.s2_dir = self.root_dir / "S2"
-        self.s1_dir = self.root_dir / "S1"
-        self.ann_dir = self.root_dir / "annotations"
+        self.s2_dir = self.root_dir / "DATA_S2"
+        self.ann_dir = self.root_dir / "ANNOTATIONS"
         self.meta_dir = self.root_dir / "metadata"
         self.samples = self._load_samples()
 
@@ -35,13 +33,13 @@ class PASTISDataset(Dataset):
             with open(split_file, "r") as f:
                 ids = [l.strip() for l in f if l.strip()]
         else:
-            # fallback: find tif files in S2
-            ids = [p.stem for p in self.s2_dir.glob("*.tif")]
+            # fallback: find npy files in DATA_S2
+            ids = [p.stem for p in self.s2_dir.glob("*.npy")]
             if len(ids) == 0:
-                warnings.warn(f"No S2 files found in {self.s2_dir}. Check dataset path.")
+                warnings.warn(f"No S2 .npy files found in {self.s2_dir}. Check dataset path.")
         for sid in ids:
-            s2_path = self.s2_dir / f"{sid}.tif"
-            mask_path = self.ann_dir / f"{sid}.tif"
+            s2_path = self.s2_dir / f"{sid}.npy"
+            mask_path = self.ann_dir / f"{sid}.npy"
             meta_path = self.meta_dir / f"{sid}.json"
             samples.append({"id": sid, "s2_path": s2_path, "mask_path": mask_path, "meta": meta_path})
         return samples
@@ -51,42 +49,28 @@ class PASTISDataset(Dataset):
 
     def __getitem__(self, idx):
         s = self.samples[idx]
-        # Load S2 raster (assuming stored as [bands, times, h, w] or similar)
-        # We'll attempt to read with rasterio; adjust depending on actual file layout.
-        with rasterio.open(s["s2_path"]) as src:
-            data = src.read()  # rasterio reads as [bands, height, width] by default
-            # If time is encoded as bands stacked, user may need to reshape externally.
-        # For simplicity, here we assume bands correspond to time*channels:
-        # We'll try to split channels into (C, T, H, W) when possible.
-        C_whole, H, W = data.shape
-        # Attempt to infer time dimension
-        # If C_whole % len(self.bands) == 0, then T = C_whole / nb_bands
-        nb_bands = len(self.bands)
-        if nb_bands > 0 and C_whole % nb_bands == 0:
-            T = C_whole // nb_bands
-            data = data.reshape((T, nb_bands, H, W))  # [T, C, H, W]
-            data = np.transpose(data, (1,0,2,3))     # [C, T, H, W]
-        else:
-            # fallback: treat as [C, H, W] and add time dim =1
-            data = data[np.newaxis, :, :, :]  # [1, C, H, W]
-            data = np.transpose(data, (1,0,2,3)) # [C, T, H, W]
+
+        # Load S2 data (.npy expected as [T, C, H, W] or [C, T, H, W])
+        data = np.load(s["s2_path"])  # numpy array
+
+        # If data is [T, C, H, W] → transpose to [C, T, H, W]
+        if data.shape[0] != len(self.bands):  
+            # assume first dim is time
+            data = np.transpose(data, (1, 0, 2, 3))  
 
         # Preprocess S2
         s2 = self._preprocess_s2(data)
 
         if self.task == "segmentation":
             if not s["mask_path"].exists():
-                # create empty mask if missing
-                mask = np.zeros((H, W), dtype=np.uint8)
+                mask = np.zeros((s2.shape[2], s2.shape[3]), dtype=np.uint8)
             else:
-                with rasterio.open(s["mask_path"]) as msrc:
-                    mask = msrc.read(1)
-            # Optional transform
+                mask = np.load(s["mask_path"])  # mask stored as npy
             if self.transform:
                 s2, mask = self.transform(s2, mask)
-            # Flatten channels timewise: [C, T, H, W] -> [C*T, H, W]
+            # Flatten channels*time → [C*T, H, W]
             C, T, h, w = s2.shape
-            s2_flat = s2.reshape((C*T, h, w)).astype(np.float32)
+            s2_flat = s2.reshape((C * T, h, w)).astype(np.float32)
             return s2_flat, mask.astype(np.uint8)
         else:
             return s2
@@ -94,13 +78,11 @@ class PASTISDataset(Dataset):
     def _preprocess_s2(self, data):
         # data: [C, T, H, W]
         data = data.astype(np.float32)
-        # Clip and normalize (Sentinel: reflectance *10000)
-        data = np.clip(data, 0, 10000) / 10000.0
+        data = np.clip(data, 0, 10000) / 10000.0  # normalize
         C, T, H, W = data.shape
         if T > self.num_dates:
             data = data[:, :self.num_dates, :, :]
-        # If T < num_dates, pad with zeros
-        if data.shape[1] < self.num_dates:
-            pad = np.zeros((C, self.num_dates - data.shape[1], H, W), dtype=np.float32)
+        if T < self.num_dates:
+            pad = np.zeros((C, self.num_dates - T, H, W), dtype=np.float32)
             data = np.concatenate([data, pad], axis=1)
         return data

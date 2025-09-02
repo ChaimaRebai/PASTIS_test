@@ -1,10 +1,10 @@
 data:
-  pastis_path: "data/raw/PASTIS"
+  pastis_path: "C:/Users/ASUS/Downloads/PASTIS/PASTIS"
   output_path: "results"
   num_dates: 5
   bands: ["B2", "B3", "B4", "B8", "B11", "B12"]
   parcel_size: 64
-  split_file_dir: "data/raw/PASTIS/splits"
+  split_file_dir: "C:/Users/ASUS/Downloads/PASTIS/PASTIS/splits"
 
 segmentation:
   input_size: [128, 128]
