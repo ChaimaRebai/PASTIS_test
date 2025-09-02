@@ -1,0 +1,16 @@
+torch>=1.12
+torchvision
+tqdm
+rasterio
+numpy
+scipy
+scikit-learn
+timm
+matplotlib
+pandas
+geopandas
+shapely
+scikit-image
+pyyaml
+seaborn
+opencv-python
