@@ -12,7 +12,7 @@ import numpy as np
 
 
 
-# Charger config
+# Charger config   
 with open("config/default.yaml", "r") as f:
     cfg = yaml.safe_load(f)
 
@@ -20,7 +20,7 @@ print("✅ Config chargée")
 
 # --- 1) Test dataset ---
 print("\n--- Test Data ---")
-ds = PASTISDataset(
+ds = PASTISDataset(  
     cfg['data']['pastis_path'],
     task='segmentation',
     split='train',
