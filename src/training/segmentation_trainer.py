@@ -33,7 +33,7 @@ class SegmentationTrainer:
         self.model = model.to(device)
         self.device = device
         self.config = config
-        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=config['learning_rate'], weight_decay=config.get('weight_decay', 1e-5))
+        self.optimizer = torch.optim.Adam(self.model.parameters(),lr=float(config['learning_rate']),weight_decay=float(config.get('weight_decay', 1e-5)))
         self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(self.optimizer, mode='max', patience=3, factor=0.5)
         # prepare loss
         losses = []

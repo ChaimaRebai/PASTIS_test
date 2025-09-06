@@ -26,8 +26,10 @@ def run_segmentation(cfg, device):
     ds = PASTISDataset(cfg['data']['pastis_path'], task='segmentation',
                        split='train', num_dates=cfg['data']['num_dates'],
                        bands=cfg['data']['bands'])
-    model = ImprovedUNet(in_channels=len(cfg['data']['bands'])*cfg['data']['num_dates'],
-                         out_channels=1)
+    #model = ImprovedUNet(in_channels=len(cfg['data']['bands'])*cfg['data']['num_dates'],
+                        # out_channels=1)
+    model = ImprovedUNet(in_channels=50, out_channels=1)
+
     trainer = SegmentationTrainer(model, device, cfg['segmentation'])
     # quick dataloader with few samples for demonstration
     from torch.utils.data import DataLoader
@@ -64,7 +66,7 @@ def main():
     cfg = load_config()
     ensure_dirs(cfg)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    run_segmentation(cfg, device)
+    #run_segmentation(cfg, device)
     run_classification(cfg, device)
     run_anomaly(cfg)
 

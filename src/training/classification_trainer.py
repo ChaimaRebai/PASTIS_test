@@ -8,7 +8,9 @@ class ClassificationTrainer:
         self.model = model.to(device)
         self.device = device
         self.config = config
-        self.optimizer = torch.optim.AdamW(self.model.parameters(), lr=config['learning_rate'])
+        self.optimizer = torch.optim.AdamW(
+        self.model.parameters(),lr=float(config['learning_rate']) )  # <-- ajout du cast)
+
         self.criterion = nn.CrossEntropyLoss()
         self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=config['epochs'])
 
